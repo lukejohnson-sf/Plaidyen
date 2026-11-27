@@ -1,0 +1,105 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Plaid-yen Checkout API (simulator)",
+    "version": "71",
+    "description": "A fictional, test-only payment service provider. Wire-compatible with the subset of the Adyen Checkout API v71 used by headless storefronts: payment methods, payments, payment details, hosted redirect pages and signed AUTHORISATION webhooks. No real money moves. Supported currencies: USD and EUR. Not affiliated with any real payment provider."
+  },
+  "servers": [{ "url": "https://plaid-yen.luke-johnson-c65.workers.dev" }],
+  "security": [{ "apiKey": [] }],
+  "tags": [
+    { "name": "Checkout", "description": "Adyen-compatible Checkout endpoints." },
+    { "name": "Hosted pages", "description": "Simulated 3-D Secure, PayPal and Klarna approval pages." },
+    { "name": "Webhooks", "description": "Outbound AUTHORISATION notifications." }
+  ],
+  "paths": {
+    "/v71/paymentMethods": {
+      "post": {
+        "tags": ["Checkout"],
+        "operationId": "getPaymentMethods",
+        "summary": "List available payment methods",
+        "requestBody": { "content": { "application/json": { "schema": { "type": "object", "properties": { "merchantAccount": { "type": "string" }, "amount": { "$ref": "#/components/schemas/Amount" }, "countryCode": { "type": "string" }, "shopperLocale": { "type": "string" } } } } } },
+        "responses": {
+          "200": { "description": "Methods", "content": { "application/json": { "example": { "paymentMethods": [ { "type": "scheme", "name": "Cards", "brands": ["visa", "mc", "amex"] }, { "type": "paypal", "name": "PayPal" }, { "type": "klarna", "name": "Pay later with Klarna" } ] } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v71/payments": {
+      "post": {
+        "tags": ["Checkout"],
+        "operationId": "makePayment",
+        "summary": "Start a payment",
+        "description": "Cards: send the number in `paymentMethod.encryptedCardNumber` with a `test_` prefix (unencrypted test format). 4111 1111 1111 1111 → Authorised, 4000 0000 0000 0002 → Refused, 4212 3456 7891 0006 → RedirectShopper (3-D Secure). PayPal and Klarna always return RedirectShopper with a hosted page URL. An AUTHORISATION webhook follows ~4 s after a final result.",
+        "parameters": [{ "name": "Idempotency-Key", "in": "header", "schema": { "type": "string" } }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": {
+            "schema": { "$ref": "#/components/schemas/PaymentRequest" },
+            "examples": {
+              "card": { "value": { "merchantAccount": "PlaidyenDemoECOM", "reference": "00001234", "amount": { "value": 4999, "currency": "USD" }, "returnUrl": "https://shop.example/adyen-return?orderNo=00001234", "paymentMethod": { "type": "scheme", "encryptedCardNumber": "test_4111111111111111", "encryptedExpiryMonth": "test_03", "encryptedExpiryYear": "test_2030", "encryptedSecurityCode": "test_737", "holderName": "Jo Shopper" } } },
+              "klarnaEur": { "value": { "merchantAccount": "PlaidyenDemoECOM", "reference": "00001235", "amount": { "value": 12345, "currency": "EUR" }, "returnUrl": "https://shop.example/adyen-return?orderNo=00001235", "paymentMethod": { "type": "klarna" } } }
+            }
+          } }
+        },
+        "responses": {
+          "200": { "description": "Result", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PaymentResponse" }, "examples": {
+            "authorised": { "value": { "pspReference": "HS9SLGSTQ2M4X8PL", "resultCode": "Authorised", "merchantReference": "00001234", "amount": { "value": 4999, "currency": "USD" }, "paymentMethod": { "type": "scheme", "brand": "visa" }, "additionalData": { "cardSummary": "1111" } } },
+            "refused": { "value": { "pspReference": "VEWUVSD2K9A01BCD", "resultCode": "Refused", "refusalReason": "Refused", "refusalReasonCode": "2", "merchantReference": "00001234" } },
+            "redirect": { "value": { "resultCode": "RedirectShopper", "pspReference": "GZCE1J81PQ7RTW2Z", "merchantReference": "00001235", "action": { "type": "redirect", "method": "GET", "paymentMethodType": "klarna", "url": "https://plaid-yen.luke-johnson-c65.workers.dev/hpp/klarna?t=8CTxQ…" } } }
+          } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "422": { "description": "Validation error (missing reference/amount, bad card, unsupported currency or method)", "content": { "application/json": { "example": { "status": 422, "errorCode": "137", "message": "Currency GBP is not supported (USD, EUR)", "errorType": "validation" } } } }
+        }
+      }
+    },
+    "/v71/payments/details": {
+      "post": {
+        "tags": ["Checkout"],
+        "operationId": "submitPaymentDetails",
+        "summary": "Complete a redirect payment",
+        "description": "Send the `redirectResult` query parameter the hosted page appended to your returnUrl.",
+        "requestBody": { "required": true, "content": { "application/json": { "example": { "details": { "redirectResult": "8CTxQCTgzGEmOf1jWF2a0IXxsocV-KBW.ok" } } } } },
+        "responses": {
+          "200": { "description": "Final result (Authorised, Refused or Cancelled)", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PaymentResponse" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "422": { "description": "Missing or invalid redirectResult" }
+        }
+      }
+    },
+    "/hpp/{kind}": {
+      "get": {
+        "tags": ["Hosted pages"],
+        "operationId": "hostedPage",
+        "summary": "Hosted approval page (shopper-facing)",
+        "security": [],
+        "parameters": [
+          { "name": "kind", "in": "path", "required": true, "schema": { "type": "string", "enum": ["threeds", "paypal", "klarna"] } },
+          { "name": "t", "in": "query", "required": true, "schema": { "type": "string" }, "description": "Token from action.url" }
+        ],
+        "responses": { "200": { "description": "HTML page with Approve / Decline buttons that redirect to returnUrl?redirectResult=…" } }
+      }
+    },
+    "/": { "get": { "tags": ["Hosted pages"], "operationId": "dashboard", "summary": "Transactions dashboard", "security": [], "responses": { "200": { "description": "HTML" } } } }
+  },
+  "webhooks": {
+    "AUTHORISATION": {
+      "post": {
+        "tags": ["Webhooks"],
+        "summary": "Standard notification, Basic auth + HMAC-SHA256",
+        "description": "Sent to WEBHOOK_URL ~4 s after a final result; retried every 30 s until HTTP 200. `additionalData.hmacSignature` = base64(HMAC-SHA256(hexKey, pspReference:originalReference:merchantAccountCode:merchantReference:value:currency:eventCode:success)).",
+        "requestBody": { "content": { "application/json": { "example": { "live": "false", "notificationItems": [ { "NotificationRequestItem": { "pspReference": "HS9SLGSTQ2M4X8PL", "merchantAccountCode": "PlaidyenDemoECOM", "merchantReference": "00001234", "amount": { "value": 4999, "currency": "USD" }, "eventCode": "AUTHORISATION", "eventDate": "2026-11-27T15:00:00.000Z", "success": "true", "paymentMethod": "visa", "reason": "000000:1111:03/2030", "operations": ["CANCEL", "CAPTURE", "REFUND"], "additionalData": { "hmacSignature": "b0ZK…=" } } } ] } } } },
+        "responses": { "200": { "description": "Receiver must reply 200 ([accepted])" } }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": { "apiKey": { "type": "apiKey", "in": "header", "name": "X-API-Key" } },
+    "responses": { "Unauthorized": { "description": "Missing or wrong X-API-Key", "content": { "application/json": { "example": { "status": 401, "errorCode": "000", "message": "HTTP Status Response - Unauthorized", "errorType": "security" } } } } },
+    "schemas": {
+      "Amount": { "type": "object", "required": ["value", "currency"], "properties": { "value": { "type": "integer", "description": "Minor units (4999 = 49.99)" }, "currency": { "type": "string", "enum": ["USD", "EUR"] } } },
+      "PaymentRequest": { "type": "object", "required": ["reference", "amount", "paymentMethod"], "properties": { "merchantAccount": { "type": "string" }, "reference": { "type": "string" }, "amount": { "$ref": "#/components/schemas/Amount" }, "returnUrl": { "type": "string" }, "shopperEmail": { "type": "string" }, "paymentMethod": { "type": "object", "properties": { "type": { "type": "string", "enum": ["scheme", "paypal", "klarna"] }, "encryptedCardNumber": { "type": "string" }, "encryptedExpiryMonth": { "type": "string" }, "encryptedExpiryYear": { "type": "string" }, "encryptedSecurityCode": { "type": "string" }, "holderName": { "type": "string" } } } } },
+      "PaymentResponse": { "type": "object", "properties": { "pspReference": { "type": "string" }, "resultCode": { "type": "string", "enum": ["Authorised", "Refused", "Cancelled", "RedirectShopper"] }, "merchantReference": { "type": "string" }, "amount": { "$ref": "#/components/schemas/Amount" }, "refusalReason": { "type": "string" }, "action": { "type": "object", "properties": { "type": { "type": "string" }, "method": { "type": "string" }, "url": { "type": "string" } } } } }
+    }
+  }
+}

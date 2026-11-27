@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Plaid-yen Developer Docs</title>
+<meta name="description" content="Plaid-yen: a fictional, test-only payment simulator for storefront demos. Cards with 3-D Secure, PayPal and Klarna in USD and EUR." />
+<link rel="icon" href="logo.svg" />
+<style>
+  :root { --red:#b3202a; --green:#1f4d3a; --navy:#14213d; --gold:#e0b040; --muted:#6b6559; --line:#e6e0d6; --bg:#f6f3ee; --code:#14213d; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.65 system-ui,-apple-system,Segoe UI,sans-serif; color:var(--navy); background:var(--bg); }
+  a { color:var(--red); } .band { height:10px; background:url('tile.svg') repeat-x; background-size:10px 10px; }
+  header { position:sticky; top:0; z-index:5; background:#fff; border-bottom:1px solid var(--line); }
+  .bar { max-width:1080px; margin:0 auto; padding:12px 24px; display:flex; align-items:center; gap:28px; }
+  .bar nav { display:flex; gap:20px; font-size:14px; margin-left:auto; } .bar nav a { color:var(--navy); text-decoration:none; font-weight:500; }
+  .pill { font:600 11px system-ui; letter-spacing:.08em; text-transform:uppercase; background:var(--gold); padding:4px 10px; border-radius:999px; }
+  main { max-width:1080px; margin:0 auto; padding:0 24px 60px; }
+  .hero { display:grid; grid-template-columns:1fr 220px; gap:40px; align-items:center; padding:56px 0 32px; }
+  h1,h2,h3 { font-family:Georgia,'Times New Roman',serif; } h1 { font-size:44px; line-height:1.1; margin:0 0 14px; }
+  h2 { font-size:26px; margin:48px 0 12px; border-top:1px solid var(--line); padding-top:32px; }
+  .lead { font-size:18px; color:var(--muted); max-width:600px; }
+  .cta { display:flex; gap:12px; margin-top:22px; } .btn { padding:11px 20px; border-radius:10px; font-weight:600; text-decoration:none; }
+  .btn.p { background:var(--green); color:#fff; } .btn.s { border:2px solid var(--navy); color:var(--navy); }
+  .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:20px; }
+  .card h3 { margin:0 0 6px; font-size:18px; }
+  pre { background:var(--code); color:#f1ece3; padding:18px; border-radius:12px; overflow:auto; font:13px/1.55 ui-monospace,Menlo,monospace; }
+  code { font-family:ui-monospace,Menlo,monospace; font-size:13px; background:#efe8dc; padding:1px 6px; border-radius:5px; } pre code { background:none; padding:0; }
+  table { width:100%; border-collapse:collapse; background:#fff; border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  th,td { text-align:left; padding:10px 14px; border-bottom:1px solid var(--line); font-size:14px; } th { background:#faf7f1; font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  .ok { color:var(--green); font-weight:600; } .no { color:var(--red); font-weight:600; } .rd { color:#7a5a00; font-weight:600; }
+  footer { text-align:center; color:var(--muted); font-size:12px; padding:30px; }
+  @media (max-width:800px) { .hero { grid-template-columns:1fr; } .grid { grid-template-columns:1fr; } .bar nav { display:none; } }
+</style>
+</head>
+<body>
+<div class="band"></div>
+<header><div class="bar">
+  <img src="wordmark.svg" alt="Plaid-yen" height="40" />
+  <span class="pill">Test mode · no real money</span>
+  <nav><a href="#quickstart">Quickstart</a><a href="#test-data">Test data</a><a href="#webhooks">Webhooks</a><a href="#storefront-next">Storefront Next</a><a href="reference.html">API reference</a><a href="llms.txt">llms.txt</a></nav>
+</div></header>
+<main>
+<section class="hero">
+  <div>
+    <h1>Payments that never take themselves too seriously.</h1>
+    <p class="lead">Plaid-yen is a fictional payment provider for storefront demos. It speaks the Adyen Checkout v71 dialect, so integrations built for Adyen run unchanged. That covers cards with 3-D Secure, PayPal, Klarna and signed webhooks, in <b>USD</b> and <b>EUR</b>.</p>
+    <div class="cta"><a class="btn p" href="#quickstart">Get started</a><a class="btn s" href="https://plaid-yen.luke-johnson-c65.workers.dev/">Open dashboard</a></div>
+  </div>
+  <img src="logo.svg" alt="Plaid-yen mascot: a googly-eyed credit card wearing a bow tie" width="220" height="220" />
+</section>
+
+<div class="grid">
+  <div class="card"><h3>Adyen-compatible</h3><p><code>/v71/paymentMethods</code>, <code>/payments</code> and <code>/payments/details</code> work the same way. To switch, point your base URL at Plaid-yen.</p></div>
+  <div class="card"><h3>Real redirects</h3><p>Hosted pages for 3-D Secure, PayPal and Klarna let the shopper approve or decline, then send them back to your <code>returnUrl</code>.</p></div>
+  <div class="card"><h3>Signed webhooks</h3><p>An AUTHORISATION notification arrives about 4 seconds later. It uses Basic auth and HMAC-SHA256 and retries until you reply 200.</p></div>
+</div>
+
+<h2 id="quickstart">Quickstart</h2>
+<p>Base URL <code>https://plaid-yen.luke-johnson-c65.workers.dev</code>. Authenticate with the <code>X-API-Key</code> header.</p>
+<pre><code>curl -X POST https://plaid-yen.luke-johnson-c65.workers.dev/v71/payments \
+  -H "X-API-Key: $PLAIDYEN_KEY" -H "Content-Type: application/json" \
+  -d '{
+    "merchantAccount": "PlaidyenDemoECOM",
+    "reference": "00001234",
+    "amount": { "value": 4999, "currency": "EUR" },
+    "returnUrl": "https://shop.example/adyen-return?orderNo=00001234",
+    "paymentMethod": { "type": "scheme", "encryptedCardNumber": "test_4111111111111111" }
+  }'
+
+{ "pspReference": "HS9SLGSTQ2M4X8PL", "resultCode": "Authorised", "merchantReference": "00001234", ... }</code></pre>
+<p>Redirect flows return <code>action.url</code>. Send the shopper there. When they come back, post the <code>redirectResult</code> query parameter to <code>/v71/payments/details</code>.</p>
+
+<h2 id="test-data">Test data</h2>
+<table>
+  <tr><th>Input</th><th>Result</th></tr>
+  <tr><td><code>4111 1111 1111 1111</code></td><td class="ok">Authorised</td></tr>
+  <tr><td><code>4000 0000 0000 0002</code></td><td class="no">Refused</td></tr>
+  <tr><td><code>4212 3456 7891 0006</code></td><td class="rd">RedirectShopper → 3-D Secure page</td></tr>
+  <tr><td><code>paypal</code> / <code>klarna</code></td><td class="rd">RedirectShopper → hosted approval page</td></tr>
+  <tr><td>Currency other than USD / EUR</td><td class="no">422 · errorCode 137</td></tr>
+</table>
+<p>Send card numbers with Adyen's unencrypted test prefix, <code>test_</code>. Any future expiry and any CVC are accepted.</p>
+
+<h2 id="webhooks">Webhooks</h2>
+<p>Plaid-yen sends Adyen's Standard notification format. Verify <code>additionalData.hmacSignature</code> exactly as you would for Adyen:</p>
+<pre><code>signing string = pspReference:originalReference:merchantAccountCode:merchantReference:value:currency:eventCode:success
+hmacSignature  = base64( HMAC-SHA256( hexDecode(HMAC_KEY), signing string ) )</code></pre>
+<p>Reply <code>200</code> with <code>[accepted]</code>. Any other response is retried every 30 seconds. The <a href="https://plaid-yen.luke-johnson-c65.workers.dev/">dashboard</a> shows the delivery status of every payment.</p>
+
+<h2 id="storefront-next">Storefront Next (adyen-payments commerce app)</h2>
+<p>The extension ships a demo mode that swaps Adyen Drop-in for a built-in card / PayPal / Klarna form. Everything else is the real code path: order-first creation, redirects, webhook → <code>adyen-notify</code> custom API → job.</p>
+<pre><code>ADYEN_MOCK=true
+ADYEN_API_BASE_URL=https://plaid-yen.luke-johnson-c65.workers.dev
+ADYEN_API_KEY=&lt;Plaid-yen API key&gt;
+ADYEN_MERCHANT_ACCOUNT=PlaidyenDemoECOM
+ADYEN_HMAC_KEY=&lt;Plaid-yen HMAC key&gt;
+ADYEN_WEBHOOK_USER=&lt;user&gt;
+ADYEN_WEBHOOK_PASSWORD=&lt;password&gt;</code></pre>
+<p>Webhook target: <code>https://&lt;storefront host&gt;/resource/adyen-webhook?siteId=&lt;siteId&gt;</code>. It must be a public host such as Managed Runtime, since localhost can't receive webhooks.</p>
+</main>
+<footer>Plaid-yen is a fictional payment simulator for demos. Not affiliated with any real payment provider. No real money, no real cards, no real tartan was harmed.</footer>
+<div class="band"></div>
+</body>
+</html>

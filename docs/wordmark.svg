@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="220" height="48" viewBox="0 0 220 48">
+<g transform="scale(.1875)">
+<defs>
+<pattern id="t" width="64" height="64" patternUnits="userSpaceOnUse">
+<rect width="64" height="64" fill="#b3202a"/>
+<g fill="#1f4d3a" opacity=".85"><rect x="8" width="16" height="64"/><rect y="8" width="64" height="16"/></g>
+<g fill="#14213d" opacity=".7"><rect x="40" width="10" height="64"/><rect y="40" width="64" height="10"/></g>
+<g fill="#e0b040"><rect x="31" width="2" height="64"/><rect y="31" width="64" height="2"/></g>
+<g fill="#fff" opacity=".35"><rect x="15" width="2" height="64"/><rect y="15" width="64" height="2"/></g>
+</pattern>
+<pattern id="s" width="32" height="32" patternUnits="userSpaceOnUse"><g transform="scale(.5)">
+<rect width="64" height="64" fill="#b3202a"/>
+<g fill="#1f4d3a" opacity=".85"><rect x="8" width="16" height="64"/><rect y="8" width="64" height="16"/></g>
+<g fill="#14213d" opacity=".7"><rect x="40" width="10" height="64"/><rect y="40" width="64" height="10"/></g>
+<g fill="#e0b040"><rect x="31" width="2" height="64"/><rect y="31" width="64" height="2"/></g>
+<g fill="#fff" opacity=".35"><rect x="15" width="2" height="64"/><rect y="15" width="64" height="2"/></g>
+</g></pattern>
+<clipPath id="r"><rect width="256" height="256" rx="56"/></clipPath>
+</defs>
+<g clip-path="url(#r)"><rect width="256" height="256" fill="url(#t)"/></g>
+<g transform="rotate(-8 128 120)">
+<rect x="40" y="62" width="176" height="112" rx="16" fill="#fff" stroke="#14213d" stroke-width="6"/>
+<rect x="40" y="82" width="176" height="18" fill="#14213d"/>
+<rect x="58" y="114" width="30" height="22" rx="4" fill="#e0b040" stroke="#14213d" stroke-width="3"/>
+<circle cx="128" cy="128" r="17" fill="#fff" stroke="#14213d" stroke-width="5"/><circle cx="133" cy="133" r="8" fill="#14213d"/>
+<circle cx="172" cy="128" r="17" fill="#fff" stroke="#14213d" stroke-width="5"/><circle cx="165" cy="121" r="8" fill="#14213d"/>
+<path d="M126 154q24 16 48 0" fill="none" stroke="#14213d" stroke-width="6" stroke-linecap="round"/>
+</g>
+<g stroke="#14213d" stroke-width="5" stroke-linejoin="round">
+<path d="M128 204l-44-24v48z" fill="#e0b040"/><path d="M128 204l44-24v48z" fill="#e0b040"/>
+<rect x="116" y="192" width="24" height="24" rx="6" fill="#b3202a"/>
+</g>
+</g>
+<text x="58" y="33" font-family="Georgia, 'Times New Roman', serif" font-size="27" font-weight="700" fill="#14213d">Plaid-yen</text>
+</svg>

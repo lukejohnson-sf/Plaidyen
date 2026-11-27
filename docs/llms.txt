@@ -1,0 +1,30 @@
+# Plaid-yen
+
+> Fictional, test-only payment service provider for storefront demos. Wire-compatible with the Adyen Checkout API v71 subset used by headless commerce (Salesforce Storefront Next adyen-payments commerce app). No real money moves. Currencies: USD, EUR. Not affiliated with any real payment provider.
+
+Base URL: https://plaid-yen.luke-johnson-c65.workers.dev
+Auth: header `X-API-Key: <key>` on /v71/* endpoints.
+Full spec: openapi.json · Interactive reference: reference.html
+
+## Endpoints
+- POST /v71/paymentMethods → { paymentMethods: [scheme, paypal, klarna] }
+- POST /v71/payments → { pspReference, resultCode, action? }. Body: merchantAccount, reference, amount {value (minor units), currency USD|EUR}, returnUrl, paymentMethod.
+- POST /v71/payments/details → body { details: { redirectResult } } → final resultCode.
+- GET /hpp/{threeds|paypal|klarna}?t=… → shopper approval page; buttons redirect to returnUrl?redirectResult=<token>.<ok|no|cancel>
+- GET / → transactions dashboard.
+
+## Test data
+- Cards go in paymentMethod.encryptedCardNumber with a `test_` prefix, e.g. `test_4111111111111111`.
+- 4111 1111 1111 1111 → Authorised
+- 4000 0000 0000 0002 → Refused
+- 4212 3456 7891 0006 → RedirectShopper (3-D Secure page)
+- paypal / klarna → RedirectShopper (approve, decline/cancel on hosted page)
+- Any other currency than USD/EUR → 422 errorCode 137.
+
+## Webhooks
+AUTHORISATION notification POSTed to the configured webhook URL ~4 s after a final result, Basic auth, retried every 30 s until HTTP 200.
+Body: { live: "false", notificationItems: [ { NotificationRequestItem: { pspReference, merchantAccountCode, merchantReference, amount, eventCode, eventDate, success, paymentMethod, reason, operations, additionalData: { hmacSignature } } } ] }
+hmacSignature = base64(HMAC-SHA256(hex key, "pspReference:originalReference:merchantAccountCode:merchantReference:value:currency:eventCode:success")).
+
+## Storefront Next wiring
+Set ADYEN_MOCK=true and ADYEN_API_BASE_URL=<base URL> plus ADYEN_API_KEY, ADYEN_MERCHANT_ACCOUNT, ADYEN_HMAC_KEY, ADYEN_WEBHOOK_USER/PASSWORD. Webhook URL: https://<storefront host>/resource/adyen-webhook?siteId=<siteId>.
