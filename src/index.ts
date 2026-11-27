@@ -23,6 +23,11 @@ export interface Env {
 	WEBHOOK_PASSWORD?: string;
 	HMAC_KEY?: string;
 	WEBHOOK_DELAY_MS?: string;
+	/** Direct mode: post to the adyen-notify custom API instead of WEBHOOK_URL (MRT's edge blocks Worker traffic). */
+	NOTIFY_URL?: string;
+	AM_CLIENT_ID?: string;
+	AM_CLIENT_SECRET?: string;
+	AM_TENANT?: string;
 }
 
 interface Tx {
@@ -39,7 +44,7 @@ interface Tx {
 	redirectToken?: string;
 	createdAt: string;
 	updatedAt: string;
-	webhook?: { status: number | string; at: string };
+	webhook?: { status: number | string; at: string; detail?: string };
 }
 
 const json = (body: unknown, status = 200) =>
@@ -143,20 +148,47 @@ export class PaymentStore extends DurableObject<Env> {
 			additionalData: {} as Record<string, string>,
 		};
 		if (HMAC_KEY) item.additionalData.hmacSignature = await hmacSign(item, HMAC_KEY);
-		const headers: Record<string, string> = { 'content-type': 'application/json' };
+		const headers: Record<string, string> = {
+			'content-type': 'application/json',
+			'user-agent': 'Plaid-yen-Notifications/1.0 (Adyen HttpPost compatible)',
+			accept: '*/*',
+		};
 		if (WEBHOOK_USER) headers.authorization = `Basic ${btoa(`${WEBHOOK_USER}:${WEBHOOK_PASSWORD ?? ''}`)}`;
 		let status: number | string;
+		let detail = '';
 		try {
-			const res = await fetch(WEBHOOK_URL, {
-				method: 'POST',
-				headers,
-				body: JSON.stringify({ live: 'false', notificationItems: [{ NotificationRequestItem: item }] }),
-			});
-			status = res.status;
+			const { NOTIFY_URL, AM_CLIENT_ID, AM_CLIENT_SECRET, AM_TENANT } = this.env;
+			let res: Response;
+			if (NOTIFY_URL && AM_CLIENT_ID && AM_CLIENT_SECRET && AM_TENANT) {
+				const tok = await fetch('https://account.demandware.com/dwsso/oauth2/access_token', {
+					method: 'POST',
+					headers: {
+						authorization: `Basic ${btoa(`${AM_CLIENT_ID}:${AM_CLIENT_SECRET}`)}`,
+						'content-type': 'application/x-www-form-urlencoded',
+					},
+					body: new URLSearchParams({ grant_type: 'client_credentials', scope: `SALESFORCE_COMMERCE_API:${AM_TENANT} c_notify_rw` }),
+				});
+				if (!tok.ok) throw new Error(`AM token ${tok.status}`);
+				const { access_token } = (await tok.json()) as { access_token: string };
+				res = await fetch(NOTIFY_URL, {
+					method: 'POST',
+					headers: { authorization: `Bearer ${access_token}`, 'content-type': 'application/json' },
+					body: JSON.stringify({ notificationData: item }),
+				});
+				status = res.ok ? 200 : res.status;
+			} else {
+				res = await fetch(WEBHOOK_URL, {
+					method: 'POST',
+					headers,
+					body: JSON.stringify({ live: 'false', notificationItems: [{ NotificationRequestItem: item }] }),
+				});
+				status = res.status;
+			}
+			if (status !== 200) detail = (await res.text()).slice(0, 200);
 		} catch (e) {
 			status = `error: ${String(e)}`;
 		}
-		tx.webhook = { status, at: new Date().toISOString() };
+		tx.webhook = { status, at: new Date().toISOString(), ...(detail ? { detail } : {}) };
 		await this.put(tx);
 		return status === 200 ? 'ok' : 'retry';
 	}
@@ -336,6 +368,20 @@ export default {
 		const hpp = p.match(/^\/hpp\/(threeds|paypal|klarna)$/);
 		if (hpp) return hostedPage(hpp[1], url, store);
 		if (p === '/health') return json({ ok: true, service: 'plaid-yen' });
+		if (p === '/debug/webhook-probe' && req.headers.get('x-api-key') === env.API_KEY && env.WEBHOOK_URL) {
+			const tok = await fetch('https://account.demandware.com/dwsso/oauth2/access_token', {
+				method: 'POST',
+				headers: { authorization: `Basic ${btoa(`${env.AM_CLIENT_ID}:${env.AM_CLIENT_SECRET}`)}`, 'content-type': 'application/x-www-form-urlencoded' },
+				body: new URLSearchParams({ grant_type: 'client_credentials', scope: `SALESFORCE_COMMERCE_API:${env.AM_TENANT} c_notify_rw` }),
+			});
+			const tj = (await tok.json()) as { access_token?: string; scope?: string };
+			const r = await fetch(env.NOTIFY_URL ?? '', {
+				method: 'POST',
+				headers: { authorization: `Bearer ${tj.access_token}`, 'content-type': 'application/json' },
+				body: '{"notificationData":{}}',
+			});
+			return json({ tokenStatus: tok.status, scope: tj.scope, status: r.status, server: r.headers.get('server'), cfRay: r.headers.get('cf-ray'), body: (await r.text()).slice(0, 600) });
+		}
 
 		const api = p.match(/^\/v\d+\/(paymentMethods|payments|payments\/details)$/);
 		if (api && req.method === 'POST') {
